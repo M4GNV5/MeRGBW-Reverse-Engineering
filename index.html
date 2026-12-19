@@ -1,0 +1,337 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MeRGBW Sunset Light</title>
+<style>
+  :root {
+    --bg: #121212; --panel: #1d1d1d; --line: #2e2e2e; --text: #eaeaea; --muted: #9a9a9a;
+    --accent: #ff7a1a; --lamp: #ff3c00;
+    color-scheme: dark;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 15px/1.45 system-ui, sans-serif; background: var(--bg); color: var(--text); }
+  main { max-width: 560px; margin: 0 auto; padding: 20px 16px 40px; }
+  h1 { font-size: 20px; margin: 0 0 4px; }
+  h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 0 0 10px; }
+  .sub { color: var(--muted); margin: 0 0 18px; }
+  section { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 16px; margin-bottom: 14px; }
+  button {
+    font: inherit; color: var(--text); background: #2a2a2a; border: 1px solid #3a3a3a;
+    border-radius: 8px; padding: 9px 14px; cursor: pointer;
+  }
+  button:hover:not(:disabled) { border-color: #5a5a5a; }
+  button:disabled { opacity: .4; cursor: default; }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #111; font-weight: 600; }
+  .row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+  .grow { flex: 1; }
+  #status { color: var(--muted); font-size: 14px; }
+  #status.ok { color: #7fd67f; }
+  #status.err { color: #ff8080; }
+
+  #lamp {
+    width: 120px; height: 120px; border-radius: 50%; margin: 6px auto 16px;
+    background: radial-gradient(circle at 50% 45%, #fff 0 6%, var(--lamp) 30%, #000 75%);
+    box-shadow: 0 0 60px 10px var(--lamp);
+    transition: box-shadow .3s, opacity .3s;
+  }
+  #lamp.off { opacity: .15; box-shadow: none; }
+
+  input[type=range] { width: 100%; accent-color: var(--accent); }
+  #hue {
+    -webkit-appearance: none; appearance: none; height: 14px; border-radius: 7px;
+    background: linear-gradient(to right, #f00, #ff0, #0f0, #0ff, #00f, #f0f, #f00);
+  }
+  #hue::-webkit-slider-thumb { -webkit-appearance: none; width: 22px; height: 22px; border-radius: 50%; background: #fff; border: 2px solid #000; }
+  input[type=color] { width: 44px; height: 36px; border: none; background: none; padding: 0; cursor: pointer; }
+  label { font-size: 13px; color: var(--muted); display: block; margin: 12px 0 4px; }
+
+  .swatches { display: grid; grid-template-columns: repeat(8, 1fr); gap: 8px; margin-top: 12px; }
+  .swatches button { aspect-ratio: 1; padding: 0; border-radius: 50%; border: 2px solid #000; }
+
+  .scenes { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 8px; }
+  .scenes button { text-align: left; padding: 10px 12px; }
+  .scenes button small { display: block; color: var(--muted); font-size: 11px; }
+  .scenes button.static::before {
+    content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 50%;
+    background: var(--c); margin-right: 6px; vertical-align: -1px;
+  }
+
+  #info { font-size: 13px; color: var(--muted); }
+  #log { font: 12px/1.4 ui-monospace, monospace; color: var(--muted); max-height: 160px; overflow: auto; white-space: pre-wrap; margin: 0; }
+  details summary { cursor: pointer; color: var(--muted); font-size: 13px; }
+  #unsupported { display: none; background: #3a1d1d; border-color: #6a2d2d; }
+  footer { color: var(--muted); font-size: 12px; text-align: center; }
+  footer a { color: var(--muted); }
+</style>
+</head>
+<body>
+<main>
+  <h1>MeRGBW Sunset Light</h1>
+  <p class="sub">Control the lamp straight from your browser over Web Bluetooth.</p>
+
+  <section id="unsupported">
+    <strong>Web Bluetooth is not available in this browser.</strong>
+    Use Chrome or Edge on desktop or Android, opened over <code>https://</code> or <code>http://localhost</code>.
+    On Linux you may need to enable <code>chrome://flags/#enable-web-bluetooth</code> first.
+  </section>
+
+  <section>
+    <div class="row">
+      <button id="connect" class="primary">Connect</button>
+      <button id="disconnect" disabled>Disconnect</button>
+      <span id="status" class="grow">Not connected</span>
+    </div>
+    <label><input type="checkbox" id="anyDevice"> Show all Bluetooth devices (if your lamp doesn't appear)</label>
+  </section>
+
+  <section>
+    <div id="lamp" class="off"></div>
+    <div class="row">
+      <button id="on" class="grow ctl" disabled>On</button>
+      <button id="off" class="grow ctl" disabled>Off</button>
+    </div>
+    <label for="brightness">Brightness <span id="bval">50</span>%</label>
+    <input type="range" id="brightness" class="ctl" min="5" max="100" value="50" disabled>
+  </section>
+
+  <section>
+    <h2>Color</h2>
+    <label for="hue">Hue</label>
+    <input type="range" id="hue" class="ctl" min="0" max="359" value="15" disabled>
+    <div class="row" style="margin-top:12px">
+      <input type="color" id="picker" class="ctl" value="#ff4000" disabled>
+      <span id="hex" style="color:var(--muted)">#ff4000</span>
+    </div>
+    <div class="swatches" id="swatches"></div>
+  </section>
+
+  <section>
+    <h2>Scenes</h2>
+    <div class="scenes" id="scenes"></div>
+  </section>
+
+  <section>
+    <h2>Device</h2>
+    <div class="row">
+      <button id="refresh" class="ctl" disabled>Read status</button>
+      <button id="version" class="ctl" disabled>Firmware version</button>
+    </div>
+    <p id="info">-</p>
+    <details>
+      <summary>Log</summary>
+      <pre id="log"></pre>
+    </details>
+  </section>
+
+  <footer>Protocol reverse engineered from the MeRGBW Android app. See <a href="doc.md">doc.md</a>.</footer>
+</main>
+
+<script>
+"use strict";
+// ---- Protocol (see doc.md) ----------------------------------------------
+const ADV_SERVICE = 0x3519;                // advertised 16-bit service UUID
+const SERVICE = 0xfff0;
+const WRITE_CHAR = 0xfff3;
+const NOTIFY_CHAR = 0xfff4;
+const CMD = { STATUS: 0x00, POWER: 0x01, VERSION: 0x02, COLOR: 0x03, BRIGHTNESS: 0x05, SCENE: 0x06, TIME: 0x0c };
+
+/** 55 CMD FF LEN payload CHK, CHK = ~sum(previous bytes) & 0xFF */
+function frame(cmd, payload = []) {
+  const len = 5 + payload.length;
+  const out = new Uint8Array(len);
+  out.set([0x55, cmd, 0xff, len, ...payload]);
+  let sum = 0;
+  for (let i = 0; i < len - 1; i++) sum += out[i];
+  out[len - 1] = ~sum & 0xff;
+  return out;
+}
+
+function timeSyncFrame(d = new Date()) {
+  const wd = d.getDay() === 0 ? 7 : d.getDay();  // 1 = Mon .. 7 = Sun
+  const y = d.getFullYear();
+  return frame(CMD.TIME, [y >> 8, y & 255, d.getMonth() + 1, d.getDate(), d.getHours(), d.getMinutes(), d.getSeconds(), wd]);
+}
+
+const SCENES = [
+  { id: 134, name: "Sunset" }, { id: 139, name: "Sunrise" }, { id: 138, name: "Fantasy color" },
+  { id: 140, name: "Forest" }, { id: 141, name: "Ghost" }, { id: 142, name: "Midsummer Sun" },
+  { id: 143, name: "Aurora" }, { id: 146, name: "Savannah Sunset" }, { id: 137, name: "Neon lights" },
+  { id: 144, name: "Dating" }, { id: 149, name: "Disco" }, { id: 150, name: "Alarm" },
+  { rgb: [255, 60, 240], name: "Tropical twilight" }, { rgb: [0, 255, 0], name: "Green prairie" },
+  { rgb: [255, 40, 50], name: "Ruby glow" }, { rgb: [255, 200, 255], name: "Lake Placid" },
+  { rgb: [255, 160, 0], name: "Sundowner" }, { rgb: [0, 0, 255], name: "Blue starry sky" },
+  { rgb: [255, 0, 0], name: "Red roses" }, { rgb: [255, 90, 0], name: "Autumn gold" },
+];
+const SWATCHES = ["#ff0000", "#ff5a00", "#ffa000", "#ffff00", "#00ff00", "#00ffff", "#0000ff", "#ff00ff",
+                  "#ff2832", "#ff3cf0", "#8000ff", "#00ff80", "#0080ff", "#ffc8ff", "#ffb070", "#ffffff"];
+
+// ---- BLE ----------------------------------------------------------------
+let device = null, writeChar = null;
+const queue = [];
+let busy = false;
+const latest = new Map();   // coalesce slider spam: keep only the newest frame per command
+
+const $ = (id) => document.getElementById(id);
+const hex = (u8) => [...u8].map((b) => b.toString(16).padStart(2, "0")).join("");
+
+function log(msg) {
+  const el = $("log");
+  el.textContent = `${new Date().toLocaleTimeString()}  ${msg}\n` + el.textContent.slice(0, 5000);
+}
+function setStatus(text, cls = "") { const s = $("status"); s.textContent = text; s.className = "grow " + cls; }
+function setConnected(on) {
+  $("connect").disabled = on;
+  $("disconnect").disabled = !on;
+  document.querySelectorAll(".ctl").forEach((el) => (el.disabled = !on));
+}
+
+/** Queue a frame. coalesceKey replaces a pending frame with the same key (for sliders). */
+function send(data, coalesceKey) {
+  if (!writeChar) return;
+  if (coalesceKey !== undefined) {
+    if (latest.has(coalesceKey)) { latest.set(coalesceKey, data); return; }
+    latest.set(coalesceKey, data);
+    queue.push(() => { const d = latest.get(coalesceKey); latest.delete(coalesceKey); return d; });
+  } else {
+    queue.push(() => data);
+  }
+  pump();
+}
+
+async function pump() {
+  if (busy) return;
+  busy = true;
+  try {
+    while (queue.length && writeChar) {
+      const data = queue.shift()();
+      log("→ " + hex(data));
+      try {
+        if (writeChar.writeValueWithoutResponse) await writeChar.writeValueWithoutResponse(data);
+        else await writeChar.writeValue(data);
+      } catch (e) {
+        log("write failed: " + e.message);
+      }
+      await new Promise((r) => setTimeout(r, 100));   // the app paces writes ~100 ms apart
+    }
+  } finally {
+    busy = false;
+  }
+}
+
+function onNotify(ev) {
+  const d = new Uint8Array(ev.target.value.buffer);
+  log("← " + hex(d));
+  if (d.length < 5 || d[0] !== 0x55) return;
+  if (d[1] === CMD.STATUS && d.length >= 6) {
+    const on = d[4] === 1;
+    $("lamp").classList.toggle("off", !on);
+    $("brightness").value = d[5];
+    $("bval").textContent = d[5];
+    let txt = `Power: ${on ? "on" : "off"} · Brightness: ${d[5]}%`;
+    if (d.length >= 14) {
+      const days = (m) => ["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"].filter((_, i) => (m >> i) & 1).join(" ") || "-";
+      const t = (i) => (d[i] ? `${String(d[i + 1]).padStart(2, "0")}:${String(d[i + 2]).padStart(2, "0")} (${days(d[i + 3])})` : "off");
+      txt += ` · On-timer: ${t(6)} · Off-timer: ${t(10)}`;
+    }
+    $("info").textContent = txt;
+  } else if (d[1] === CMD.VERSION && d.length >= 7) {
+    $("info").textContent = "Firmware: " + String.fromCharCode(d[4], d[5], d[6]);
+  }
+}
+
+async function connect() {
+  try {
+    setStatus("Choose your lamp…");
+    const opts = $("anyDevice").checked
+      ? { acceptAllDevices: true, optionalServices: [SERVICE] }
+      : { filters: [{ services: [ADV_SERVICE] }], optionalServices: [SERVICE] };
+    device = await navigator.bluetooth.requestDevice(opts);
+    device.addEventListener("gattserverdisconnected", onDisconnected);
+    setStatus("Connecting…");
+    const server = await device.gatt.connect();
+    const service = await server.getPrimaryService(SERVICE);
+    writeChar = await service.getCharacteristic(WRITE_CHAR);
+    const notifyChar = await service.getCharacteristic(NOTIFY_CHAR);
+    notifyChar.addEventListener("characteristicvaluechanged", onNotify);
+    await notifyChar.startNotifications();
+    setConnected(true);
+    setStatus(`Connected to ${device.name || device.id}`, "ok");
+    // Same handshake as the app: status query + clock sync (no bind needed for this model)
+    send(frame(CMD.STATUS));
+    send(timeSyncFrame());
+  } catch (e) {
+    if (e.name !== "NotFoundError") setStatus(e.message, "err");
+    else setStatus("Not connected");
+    writeChar = null;
+  }
+}
+
+function onDisconnected() {
+  writeChar = null;
+  queue.length = 0;
+  latest.clear();
+  setConnected(false);
+  setStatus("Disconnected");
+}
+
+// ---- UI -----------------------------------------------------------------
+function hsvToRgb(h, s = 1, v = 1) {
+  const f = (n) => { const k = (n + h / 60) % 6; return Math.round(255 * (v - v * s * Math.max(0, Math.min(k, 4 - k, 1)))); };
+  return [f(5), f(3), f(1)];
+}
+const toHex = (rgb) => "#" + rgb.map((c) => c.toString(16).padStart(2, "0")).join("");
+const fromHex = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+
+function setColor(rgb) {
+  const h = toHex(rgb);
+  $("picker").value = h;
+  $("hex").textContent = h;
+  document.documentElement.style.setProperty("--lamp", h);
+  $("lamp").classList.remove("off");
+  send(frame(CMD.COLOR, rgb), "color");
+}
+
+$("connect").onclick = connect;
+$("disconnect").onclick = () => device && device.gatt.disconnect();
+$("on").onclick = () => { send(frame(CMD.POWER, [1])); $("lamp").classList.remove("off"); };
+$("off").onclick = () => { send(frame(CMD.POWER, [0])); $("lamp").classList.add("off"); };
+$("brightness").oninput = (e) => {
+  const v = +e.target.value;
+  $("bval").textContent = v;
+  send(frame(CMD.BRIGHTNESS, [v]), "brightness");
+};
+$("hue").oninput = (e) => setColor(hsvToRgb(+e.target.value));
+$("picker").oninput = (e) => setColor(fromHex(e.target.value));
+$("refresh").onclick = () => send(frame(CMD.STATUS));
+$("version").onclick = () => send(frame(CMD.VERSION));
+
+for (const c of SWATCHES) {
+  const b = document.createElement("button");
+  b.className = "ctl"; b.disabled = true; b.style.background = c; b.title = c;
+  b.onclick = () => setColor(fromHex(c));
+  $("swatches").append(b);
+}
+for (const s of SCENES) {
+  const b = document.createElement("button");
+  b.className = "ctl" + (s.rgb ? " static" : "");
+  b.disabled = true;
+  if (s.rgb) {
+    b.style.setProperty("--c", toHex(s.rgb));
+    b.innerHTML = `${s.name}<small>static color</small>`;
+    b.onclick = () => setColor(s.rgb);
+  } else {
+    b.innerHTML = `${s.name}<small>mode ${s.id}</small>`;
+    b.onclick = () => { send(frame(CMD.SCENE, [s.id])); $("lamp").classList.remove("off"); };
+  }
+  $("scenes").append(b);
+}
+
+if (!navigator.bluetooth) {
+  $("unsupported").style.display = "block";
+  $("connect").disabled = true;
+}
+</script>
+</body>
+</html>

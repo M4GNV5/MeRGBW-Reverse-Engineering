@@ -19,6 +19,19 @@ pip install -r requirements.txt
 ./mergbw.py frame color 255 0 0           # print the raw hex frame, e.g. for gatttool
 ```
 
+## Web app
+
+[`index.html`](index.html) controls the lamp from the browser over
+Web Bluetooth. It covers power, brightness, color and scenes. It works in
+Chrome or Edge (desktop and Android) and must be served over `https://` or
+`http://localhost`. On Linux you may need to enable
+`chrome://flags/#enable-web-bluetooth`. To host it, enable GitHub Pages with
+the source set to the repository root, or run it locally:
+
+```sh
+python3 -m http.server 8000   # then open http://localhost:8000
+```
+
 ## Protocol in one line
 
 Write `55 CMD FF LEN <payload> CHK` to characteristic `0000fff3-…` (service
