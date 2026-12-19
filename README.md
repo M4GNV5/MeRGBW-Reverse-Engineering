@@ -21,16 +21,12 @@ pip install -r requirements.txt
 
 ## Web app
 
+**Live: <https://m4gnv5.github.io/MeRGBW-Reverse-Engineering/>**
+
 [`index.html`](index.html) controls the lamp from the browser over
 Web Bluetooth. It covers power, brightness, color and scenes. It works in
-Chrome or Edge (desktop and Android) and must be served over `https://` or
-`http://localhost`. On Linux you may need to enable
-`chrome://flags/#enable-web-bluetooth`. To host it, enable GitHub Pages with
-the source set to the repository root, or run it locally:
-
-```sh
-python3 -m http.server 8000   # then open http://localhost:8000
-```
+Chrome or Edge (Desktop and Android). On Linux you may need to enable
+`chrome://flags/#enable-web-bluetooth`.
 
 ## Protocol in one line
 
